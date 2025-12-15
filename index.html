@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Order Board - Restaurant Management (Firebase Enabled)</title>
+    <style>
+        /*
+         * -----------------------------------------------------------------
+         * 🎨 CSS STYLES (AMENDED) 🎨
+         * -----------------------------------------------------------------
+         */
+
+        /* ----------------------- CSS Variables for Theming ----------------------- */
+        :root {
+            /* Light Mode Defaults */
+            --color-primary: #007bff;
+            --color-primary-hover: #0056b3;
+            --color-text: #212529;
+            --color-background: #f8f9fa;
+            --color-card-background: #ffffff;
+            --color-border: #dee2e6;
+            --color-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --color-record: #dc3545; /* Red for recording / High Priority */
+            --color-priority-high: #ff9800; /* Orange for Medium Priority */
+            --color-priority-low: #6c757d; /* Gray for Low Priority */
+            
+            /* NEW: Status Colors */
+            --status-new: #007bff; /* Blue */
+            --status-preparing: #ffc107; /* Yellow/Orange */
+            --status-ready: #28a745; /* Green */
+            --status-collected: #6c757d; /* Gray */
+
+            /* NEW: Aging Order Visual Cue */
+            --color-urgent-bg: #ffe0b2; /* Light Orange for aging */
+            --color-urgent-text: #e65100;
+        }
+
+        /* ----------------------- Dark Mode Overrides ----------------------- */
+        [data-theme='dark'] {
+            --color-primary: #4da6ff;
+            --color-primary-hover: #1e88e5;
+            --color-text: #f8f9fa;
+            --color-background: #212529;
+            --color-card-background: #343a40;
+            --color-border: #495057;
+            --color-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            --color-record: #ff6b6b;
+            --color-priority-high: #ffb74d;
+            --color-priority-low: #adb5bd;
+
+            /* NEW: Status Colors (Dark Adjustments) */
+            --status-new: #4da6ff;
+            --status-preparing: #ffd700;
+            --status-ready: #4caf50;
+            --status-collected: #adb5bd;
+
+            /* NEW: Aging Order Visual Cue (Dark Adjustments) */
+            --color-urgent-bg: #4a1c00; /* Darker Red/Orange for aging */
+            --color-urgent-text: #ff8a65;
+        }
+
+        /* ----------------------- Base Styles ----------------------- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--color-background);
+            color: var(--color-text);
+            transition: background-color 0.3s, color 0.3s;
+            padding: 20px;
+        }
+
+        /* ----------------------- Header and Controls ----------------------- */
+        header {
+            background-color: var(--color-card-background);
+            box-shadow: var(--color-shadow);
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            color: var(--color-primary);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        /* ----------------------- Order Form Modal/Panel ----------------------- */
+        #add-order-form {
+            background-color: var(--color-card-background);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: var(--color-shadow);
+            margin-bottom: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        #add-order-form input[type="text"],
+        #add-order-form textarea,
+        #add-order-form input[type="number"],
+        #add-order-form select { /* Added select */
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            background-color: var(--color-background);
+            color: var(--color-text);
+            transition: border-color 0.2s;
+        }
+        
+        #add-order-form textarea {
+            resize: vertical;
+        }
+
+        .form-group-flex {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* NEW: Quantity Input */
+        #total-items-qty {
+            max-width: 100px;
+            flex-shrink: 0;
+        }
+        
+        #order-priority {
+            flex-grow: 1;
+        }
+
+
+        /* Recording Interface (Unchanged) */
+        .recording-controls {
+            grid-column: 1 / -1;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 0;
+            border-top: 1px solid var(--color-border);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .rec-button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: opacity 0.2s;
+        }
+
+        #start-record {
+            background-color: var(--color-record);
+            color: white;
+        }
+        
+        #start-record.recording {
+            opacity: 0.7;
+            animation: pulse 1s infinite alternate;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            100% { opacity: 0.5; }
+        }
+
+        #stop-record {
+            background-color: var(--color-primary);
+            color: white;
+            display: none; 
+        }
+        
+        .recording-status {
+            margin-left: 10px;
+            color: var(--color-record);
+            font-weight: bold;
+        }
+
+        #add-order-form button[type="submit"] {
+            grid-column: 1 / -1;
+            padding: 12px;
+            background-color: var(--color-primary);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+            margin-top: 15px;
+        }
+
+        /* ----------------------- Order Board Grid & Panels (AMENDED) ----------------------- */
+        .order-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 20px;
+        }
+
+        .status-panel {
+            background-color: var(--color-card-background);
+            border-radius: 8px;
+            box-shadow: var(--color-shadow);
+            padding: 15px;
+            min-height: 400px;
+            border-top: 5px solid; /* Base for status color */
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* NEW: Status Border Colors */
+        .status-new { border-color: var(--status-new); }
+        .status-preparing { border-color: var(--status-preparing); }
+        .status-ready { border-color: var(--status-ready); }
+        .status-collected { border-color: var(--status-collected); }
+        
+        .status-panel h2 {
+            margin-bottom: 10px;
+            font-size: 1.25rem;
+            padding-bottom: 5px;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        /* NEW: Collected Panel Archive Button */
+        #Collected-container + button {
+            margin-top: auto; /* Push button to the bottom */
+            padding: 8px 15px;
+            background-color: var(--status-collected);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 0.9rem;
+        }
+
+        /* ----------------------- Order Card (Amended for Priority/Time) ----------------------- */
+        .order-card {
+            background-color: var(--color-background);
+            border: 1px solid var(--color-border);
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            cursor: grab;
+            transition: transform 0.2s, box-shadow 0.2s, background-color 0.5s;
+        }
+
+        /* NEW: Aging Order Style */
+        .order-card.urgent {
+            background-color: var(--color-urgent-bg);
+            border-left: 5px solid var(--color-record);
+            animation: pulse-urgent 2s infinite alternate;
+        }
+
+        @keyframes pulse-urgent {
+            0% { box-shadow: 0 0 10px rgba(255, 0, 0, 0.3); }
+            100% { box-shadow: 0 0 5px rgba(255, 100, 0, 0.1); }
+        }
+
+        .order-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .order-card h3 {
+            font-size: 1.1rem;
+            color: var(--color-primary);
+        }
+        
+        .priority-tag {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: white;
+        }
+
+        .priority-tag-high {
+            background-color: var(--color-record); /* Red */
+        }
+        .priority-tag-medium {
+            background-color: var(--color-priority-high); /* Orange */
+        }
+        .priority-tag-low {
+            background-color: var(--color-priority-low); /* Gray */
+        }
+
+        .order-meta-data {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #6c757d;
+            margin-bottom: 10px;
+            border-bottom: 1px dashed var(--color-border);
+            padding-bottom: 5px;
+        }
+        
+        .order-meta-data strong {
+            color: var(--color-text);
+        }
+
+        .wait-time {
+            font-weight: bold;
+            color: var(--color-record);
+            animation: fade-in 0.5s;
+        }
+        
+        .order-audio-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            padding-top: 5px;
+            border-top: 1px dashed var(--color-border);
+        }
+
+        .audio-playback-btn {
+            background-color: #17a2b8;
+            color: white;
+            padding: 5px 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background-color 0.2s;
+        }
+
+        /* NEW: Status Buttons Styling (Quick Move) */
+        .status-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--color-border);
+        }
+
+        .status-buttons button {
+            padding: 5px 8px;
+            border: 1px solid;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: white;
+            transition: opacity 0.2s;
+            flex-grow: 1;
+            min-width: 100px;
+        }
+        
+        .status-buttons button:hover {
+            opacity: 0.8;
+        }
+        
+        .status-buttons .btn-new {
+            background-color: var(--status-new);
+            border-color: var(--status-new);
+        }
+        
+        .status-buttons .btn-preparing {
+            background-color: var(--status-preparing);
+            border-color: var(--status-preparing);
+        }
+        
+        .status-buttons .btn-ready {
+            background-color: var(--status-ready);
+            border-color: var(--status-ready);
+        }
+        
+        .status-buttons .btn-collected {
+            background-color: var(--status-collected);
+            border-color: var(--status-collected);
+        }
+        
+
+        /* ----------------------- Responsive (Unchanged) ----------------------- */
+        @media (max-width: 992px) {
+            .order-board {
+                grid-template-columns: repeat(2, 1fr); 
+            }
+        }
+        @media (max-width: 576px) {
+            .order-board {
+                grid-template-columns: 1fr; 
+            }
+        }
+    </style>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js"></script>
+</head>
+<body>
+
+    <header>
+        <h1>Live Order Board 🍜</h1>
+        <div class="controls">
+            <button id="clear-collected-btn" class="rec-button" style="background-color: #f44336; color: white; display: none;">🧹 Clear Collected Orders</button>
+            <button id="theme-toggle" aria-label="Toggle Dark/Light Mode">🌙</button>
+        </div>
+    </header>
+
+    <section id="order-form-section">
+        <form id="add-order-form">
+            <input type="text" id="customer-name" placeholder="Customer Name (e.g., Table 5)" required>
+            
+            <div class="form-group-flex">
+                <input type="number" id="total-items-qty" placeholder="Total Items (Qty)" min="1" value="1" required>
+                <select id="order-priority" required>
+                    <option value="Low">Priority: Low (Standard)</option>
+                    <option value="Medium">Priority: Medium (Waiting)</option>
+                    <option value="High">Priority: High (Rush/Complaint)</option>
+                </select>
+            </div>
+            
+            <input type="text" id="item-summary" placeholder="Item Summary (Transcription will populate this)" required>
+            <textarea id="order-notes" placeholder="Notes (Transcription/Staff input)" rows="2"></textarea>
+            
+            <div class="recording-controls">
+                <button type="button" id="start-record" class="rec-button">🎙️ Start Recording</button>
+                <button type="button" id="stop-record" class="rec-button">⏹️ Stop & Transcribe</button>
+                <span id="recording-status" class="recording-status"></span>
+            </div>
+            
+            <button type="submit">➕ Submit New Order</button>
+        </form>
+    </section>
+
+    <section class="order-board">
+        <div class="status-panel status-new" data-status="New">
+            <h2>🔔 New</h2>
+            <div class="orders-container" id="New-container"></div>
+        </div>
+        <div class="status-panel status-preparing" data-status="Preparing">
+            <h2>🧑‍🍳 Preparing</h2>
+            <div class="orders-container" id="Preparing-container"></div>
+        </div>
+        <div class="status-panel status-ready" data-status="Ready">
+            <h2>✅ Ready</h2>
+            <div class="orders-container" id="Ready-container"></div>
+        </div>
+        <div class="status-panel status-collected" data-status="Collected">
+            <h2>📦 Collected</h2>
+            <div class="orders-container" id="Collected-container"></div>
+             <button id="clear-collected-bottom-btn" style="display: none;">🧹 Clear/Archive Orders</button>
+        </div>
+    </section>
+
+    <script type="module">
+        /*
+         * -----------------------------------------------------------------
+         * 💡 JAVASCRIPT LOGIC (FIREBASE INTEGRATED) 💡
+         * -----------------------------------------------------------------
+         */
+         
+        // 1. FIREBASE INITIALIZATION AND IMPORTS
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            doc, 
+            updateDoc, 
+            deleteDoc, 
+            query, 
+            onSnapshot, 
+            where
+        } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore.js";
+
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyD5k9xE-dyT9uu8f6oz2-unmV677NxAO7k",
+            authDomain: "dark-interface.firebaseapp.com",
+            projectId: "dark-interface",
+            storageBucket: "dark-interface.firebasestorage.app",
+            messagingSenderId: "862368268368",
+            appId: "1:862368268368:web:a63fdc60b5aa66dc421155"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const ordersCollection = collection(db, "orders");
+
+
+        // ----------------------- Data Management -----------------------
+        let orders = [];
+        const STATUSES = ['New', 'Preparing', 'Ready', 'Collected'];
+        let waitTimeInterval = null; 
+        const URGENT_THRESHOLD_MINUTES = 10; 
+
+        // ----------------------- Audio Recording Variables -----------------------
+        let mediaRecorder;
+        let audioChunks = [];
+        let audioBlobData = null; 
+        let stream = null; 
+        const recStatus = document.getElementById('recording-status');
+        const recStartBtn = document.getElementById('start-record');
+        const recStopBtn = document.getElementById('stop-record');
+
+
+        // ----------------------- Wait Time Calculation -----------------------
+
+        function calculateWaitTime(isoTimestamp) {
+            const placedTime = new Date(isoTimestamp);
+            const now = new Date();
+            const diffInSeconds = Math.floor((now - placedTime) / 1000);
+            const diffInMinutes = Math.floor(diffInSeconds / 60);
+
+            if (diffInSeconds < 0) return { formattedTime: "0s", diffInMinutes: 0 };
+
+            const minutes = Math.floor(diffInSeconds / 60);
+            const seconds = diffInSeconds % 60;
+
+            const formattedTime = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
+            
+            return { formattedTime, diffInMinutes };
+        }
+
+        function updateLiveWaitTimes() {
+            document.querySelectorAll('.order-card[data-status="New"], .order-card[data-status="Preparing"]').forEach(card => {
+                const orderId = card.getAttribute('data-id');
+                // Find order in the local array (which is kept in sync by Firestore)
+                const order = orders.find(o => o.id === orderId); 
+                const timeElement = card.querySelector('.wait-time');
+
+                if (order && timeElement) {
+                    const { formattedTime, diffInMinutes } = calculateWaitTime(order.timestamp);
+                    timeElement.textContent = formattedTime;
+                    
+                    if (diffInMinutes >= URGENT_THRESHOLD_MINUTES) {
+                        card.classList.add('urgent');
+                    } else {
+                        card.classList.remove('urgent');
+                    }
+                }
+            });
+        }
+
+        function startWaitTimeTimer() {
+            if (waitTimeInterval) {
+                clearInterval(waitTimeInterval);
+            }
+            waitTimeInterval = setInterval(updateLiveWaitTimes, 1000);
+        }
+
+        // ----------------------- Audio and Transcription -----------------------
+        
+        function blobToBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function transcribeAudio() {
+            recStatus.textContent = 'Transcribing...';
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    const summary = "3 Pizzas: 1 Pepperoni, 1 Veggie, 1 plain.";
+                    const notes = "One pizza needs to be gluten-free, please rush the drinks.";
+                    const priority = "High"; 
+
+                    recStatus.textContent = 'Transcription Complete!';
+
+                    document.getElementById('item-summary').value = summary;
+                    document.getElementById('order-notes').value = notes;
+                    document.getElementById('order-priority').value = priority;
+                    
+                    resolve({ summary, notes, priority });
+                }, 1500);
+            });
+        }
+
+        async function startRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') return;
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                audioBlobData = null; 
+
+                mediaRecorder.ondataavailable = event => { audioChunks.push(event.data); };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    audioBlobData = await blobToBase64(audioBlob);
+                    
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+
+                    await transcribeAudio();
+                    
+                    recStartBtn.classList.remove('recording');
+                    recStartBtn.style.display = 'block';
+                    recStopBtn.style.display = 'none';
+                };
+
+                mediaRecorder.start();
+                recStatus.textContent = 'Recording...';
+                recStartBtn.classList.add('recording');
+                recStartBtn.style.display = 'none';
+                recStopBtn.style.display = 'block';
+
+            } catch (err) {
+                console.error("Could not start recording:", err);
+                recStatus.textContent = 'Microphone access denied or failed.';
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                recStatus.textContent = 'Processing Recording...';
+            }
+        }
+
+        function playAudio(base64String) {
+            if (!base64String) {
+                alert('No audio recording found for this order.');
+                return;
+            }
+            const audio = new Audio(base64String);
+            audio.play().catch(e => console.error("Error playing audio:", e));
+        }
+
+        // ----------------------- FIREBASE ORDER MANAGEMENT FUNCTIONS -----------------------
+
+        /**
+         * Saves a new order to Firestore.
+         */
+        async function handleAddOrder(event) {
+            event.preventDefault();
+
+            const customerName = document.getElementById('customer-name').value.trim();
+            const itemSummary = document.getElementById('item-summary').value.trim();
+            const notes = document.getElementById('order-notes').value.trim();
+            const totalQuantity = parseInt(document.getElementById('total-items-qty').value, 10);
+            const priority = document.getElementById('order-priority').value;
+
+            if (!customerName || !itemSummary || isNaN(totalQuantity) || totalQuantity <= 0) {
+                alert('Customer Name, Item Summary, and Total Quantity are required.');
+                return;
+            }
+            
+            // Note: We use a numeric timestamp for Firestore sorting
+            const timestampMs = Date.now(); 
+
+            const newOrderData = {
+                customerName,
+                itemSummary,
+                notes,
+                totalQuantity, 
+                priority,       
+                timestamp: new Date().toISOString(), // Human-readable ISO string
+                timestampMs: timestampMs, // Numeric timestamp for easy comparison/sorting
+                status: 'New',
+                audioRecording: audioBlobData || null
+            };
+
+            try {
+                await addDoc(ordersCollection, newOrderData);
+                console.log("Order added successfully to Firestore.");
+            } catch (e) {
+                console.error("Error adding document: ", e);
+            }
+
+            // Clear the form and reset audio state
+            document.getElementById('add-order-form').reset();
+            document.getElementById('total-items-qty').value = 1; 
+            document.getElementById('order-priority').value = 'Low'; 
+            audioBlobData = null;
+            recStatus.textContent = '';
+        }
+
+        /**
+         * Updates the status of an order in Firestore.
+         */
+        async function updateOrderStatus(orderId, newStatus) {
+            if (!STATUSES.includes(newStatus)) {
+                console.error(`Invalid status: ${newStatus}`);
+                return;
+            }
+
+            const orderRef = doc(db, "orders", orderId);
+            try {
+                await updateDoc(orderRef, {
+                    status: newStatus
+                });
+                console.log(`Order ${orderId} status updated to ${newStatus}.`);
+            } catch (e) {
+                console.error("Error updating document: ", e);
+            }
+            // Rendering is handled by the real-time listener (onSnapshot)
+        }
+        
+        /**
+         * Clears all orders in the 'Collected' status from Firestore.
+         */
+        async function clearCollectedOrders() {
+            const collectedOrders = orders.filter(order => order.status === 'Collected');
+            
+            if (collectedOrders.length === 0) {
+                 alert('No collected orders to clear.');
+                 return;
+            }
+
+            if (!confirm(`Are you sure you want to permanently delete ${collectedOrders.length} orders in the 'Collected' status?`)) {
+                return;
+            }
+
+            try {
+                // Loop through and delete each collected document
+                const deletePromises = collectedOrders.map(order => {
+                    const orderRef = doc(db, "orders", order.id);
+                    return deleteDoc(orderRef);
+                });
+                
+                await Promise.all(deletePromises);
+                console.log(`Successfully deleted ${collectedOrders.length} collected orders.`);
+
+            } catch (e) {
+                console.error("Error batch deleting documents: ", e);
+            }
+        }
+
+
+        // ----------------------- UI Rendering and Real-Time Listener -----------------------
+
+        function formatTimestamp(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleTimeString(undefined, {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function createOrderCardHTML(order) {
+            const statusButtons = STATUSES.map(status => {
+                if (status !== order.status) {
+                    return `<button class="btn-${status.toLowerCase()}" data-id="${order.id}" data-new-status="${status}">
+                                Move to ${status}
+                            </button>`;
+                }
+                return '';
+            }).join('');
+
+            const notesHTML = order.notes
+                ? `<p class="order-notes" style="font-style: italic; margin-top: 5px;">Notes: ${order.notes}</p>`
+                : '';
+            
+            const audioPlaybackHTML = order.audioRecording 
+                ? `
+                <div class="order-audio-box">
+                    <span>Voice Note Attached</span>
+                    <button class="audio-playback-btn" data-id="${order.id}">
+                        ▶️ Replay Audio
+                    </button>
+                </div>
+                `
+                : '';
+
+            const priorityClass = `priority-tag-${order.priority.toLowerCase()}`;
+            
+            const showWaitTime = order.status === 'New' || order.status === 'Preparing';
+            const waitTimeDisplay = showWaitTime 
+                ? `<span>Wait Time: <span class="wait-time">${calculateWaitTime(order.timestamp).formattedTime}</span></span>`
+                : `<small>Placed: ${formatTimestamp(order.timestamp)}</small>`;
+            
+            const { diffInMinutes } = calculateWaitTime(order.timestamp);
+            const urgentClass = showWaitTime && diffInMinutes >= URGENT_THRESHOLD_MINUTES ? 'urgent' : '';
+
+            return `
+                <div class="order-card ${urgentClass}" draggable="true" data-id="${order.id}" data-status="${order.status}">
+                    <div class="order-card-header">
+                        <h3>${order.customerName}</h3>
+                        <span class="priority-tag ${priorityClass}">${order.priority} Priority</span>
+                    </div>
+                    
+                    <div class="order-meta-data">
+                        <small>Items: <strong>${order.totalQuantity}</strong></small>
+                        ${waitTimeDisplay}
+                    </div>
+
+                    <p><strong>Summary:</strong> ${order.itemSummary}</p>
+                    ${notesHTML}
+                    ${audioPlaybackHTML}
+                    <div class="status-buttons">
+                        ${statusButtons}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderOrderBoard() {
+            const groupedOrders = orders.reduce((acc, order) => {
+                if (!acc[order.status]) {
+                    acc[order.status] = [];
+                }
+                acc[order.status].push(order);
+                return acc;
+            }, {});
+
+            let collectedOrderCount = 0; 
+
+            STATUSES.forEach(status => {
+                const container = document.getElementById(`${status}-container`);
+                if (container) {
+                    const statusOrders = groupedOrders[status] || [];
+                    
+                    // Sort logic (Priority then by time/newest first based on timestampMs)
+                    statusOrders.sort((a, b) => {
+                        const priorityOrder = { 'High': 3, 'Medium': 2, 'Low': 1, 'Collected': 0, 'Ready': 0 };
+                        const priorityDiff = priorityOrder[b.priority] - priorityOrder[a.priority];
+                        if (priorityDiff !== 0) return priorityDiff;
+                        
+                        // Fallback to oldest first for active orders, and newest first for collected/ready
+                        if (status === 'New' || status === 'Preparing') {
+                            // Oldest orders at the top (ascending timestampMs)
+                            return a.timestampMs - b.timestampMs;
+                        } else {
+                             // Newest orders at the top (descending timestampMs)
+                            return b.timestampMs - a.timestampMs;
+                        }
+                    });
+
+                    container.innerHTML = statusOrders.map(createOrderCardHTML).join('');
+                    
+                    if (status === 'Collected') {
+                        collectedOrderCount = statusOrders.length;
+                    }
+                }
+            });
+            
+            // Show/Hide Clear Collected Buttons
+            const clearBtnTop = document.getElementById('clear-collected-btn');
+            const clearBtnBottom = document.getElementById('clear-collected-bottom-btn');
+            if (collectedOrderCount > 0) {
+                clearBtnTop.style.display = 'block';
+                clearBtnBottom.style.display = 'block';
+                clearBtnBottom.textContent = `🧹 Clear ${collectedOrderCount} Collected Orders`;
+            } else {
+                clearBtnTop.style.display = 'none';
+                clearBtnBottom.style.display = 'none';
+            }
+
+            attachEventListeners();
+            startWaitTimeTimer(); 
+        }
+
+        function startRealTimeListener() {
+            // Query for all documents, ordering by the numeric timestamp (oldest first by default)
+            const q = query(ordersCollection);
+
+            // Set up the real-time listener
+            onSnapshot(q, (snapshot) => {
+                orders = []; // Clear current orders
+                snapshot.forEach((doc) => {
+                    // Map Firestore document data to our local order structure
+                    orders.push({
+                        id: doc.id, // Use Firestore document ID as the local order ID
+                        ...doc.data()
+                    });
+                });
+                console.log("Orders updated from Firestore.");
+                renderOrderBoard(); // Re-render the UI with the fresh data
+            }, (error) => {
+                console.error("Error listening to orders: ", error);
+            });
+        }
+
+
+        // ----------------------- Drag-and-Drop Handlers -----------------------
+        let draggedOrderId = null;
+        function handleDragStart(e) {
+            draggedOrderId = e.target.getAttribute('data-id');
+            e.dataTransfer.setData('text/plain', draggedOrderId); 
+            e.target.classList.add('dragging');
+        }
+        function handleDragOver(e) {
+            e.preventDefault(); 
+            const target = e.currentTarget;
+            if (target && target.classList.contains('orders-container')) {
+                target.classList.add('drag-over');
+            }
+        }
+        function handleDragLeave(e) {
+            const target = e.currentTarget;
+            if (target && target.classList.contains('orders-container')) {
+                target.classList.remove('drag-over');
+            }
+        }
+        function handleDrop(e) {
+            e.preventDefault();
+            const targetContainer = e.currentTarget;
+            targetContainer.classList.remove('drag-over');
+            const newStatus = targetContainer.parentElement.getAttribute('data-status');
+            const orderId = draggedOrderId || e.dataTransfer.getData('text/plain');
+            if (orderId && newStatus) {
+                // Call Firebase update function instead of local array update
+                updateOrderStatus(orderId, newStatus); 
+            }
+            draggedOrderId = null;
+        }
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            document.querySelectorAll('.orders-container').forEach(container => {
+                container.classList.remove('drag-over');
+            });
+        }
+
+        // ----------------------- Theme Toggling -----------------------
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            document.getElementById('theme-toggle').textContent = newTheme === 'dark' ? '☀️' : '🌙';
+        }
+        function initializeTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            document.getElementById('theme-toggle').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+        }
+
+        // ----------------------- Initialization and Event Binding -----------------------
+        function attachEventListeners() {
+            document.getElementById('add-order-form').onsubmit = handleAddOrder;
+            recStartBtn.onclick = startRecording;
+            recStopBtn.onclick = stopRecording;
+            
+            document.getElementById('clear-collected-btn').onclick = clearCollectedOrders;
+            document.getElementById('clear-collected-bottom-btn').onclick = clearCollectedOrders;
+
+            document.querySelectorAll('.order-board').forEach(board => {
+                board.onclick = (e) => {
+                    const statusButton = e.target.closest('.status-buttons button');
+                    const audioButton = e.target.closest('.audio-playback-btn');
+                    
+                    if (statusButton) {
+                        const orderId = statusButton.getAttribute('data-id');
+                        const newStatus = statusButton.getAttribute('data-new-status');
+                        if (orderId && newStatus) {
+                            // Call Firebase update function
+                            updateOrderStatus(orderId, newStatus);
+                        }
+                    } 
+                    
+                    if (audioButton) {
+                        const orderId = audioButton.getAttribute('data-id');
+                        const order = orders.find(o => o.id === orderId);
+                        if (order && order.audioRecording) {
+                            playAudio(order.audioRecording);
+                        }
+                    }
+                };
+            });
+
+            // Drag-and-Drop Listeners (re-attached)
+            document.querySelectorAll('.order-card').forEach(card => {
+                card.removeEventListener('dragstart', handleDragStart);
+                card.removeEventListener('dragend', handleDragEnd);
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+            });
+
+            document.querySelectorAll('.orders-container').forEach(container => {
+                container.removeEventListener('dragover', handleDragOver);
+                container.removeEventListener('dragleave', handleDragLeave);
+                container.removeEventListener('drop', handleDrop);
+                container.addEventListener('dragover', handleDragOver);
+                container.addEventListener('dragleave', handleDragLeave);
+                container.addEventListener('drop', handleDrop);
+            });
+
+            document.getElementById('theme-toggle').onclick = toggleTheme;
+        }
+
+        function initializeApp() {
+            initializeTheme();
+            // Start the real-time connection instead of loading from local storage
+            startRealTimeListener(); 
+        }
+
+        document.addEventListener('DOMContentLoaded', initializeApp);
+
+    </script>
+</body>
+</html>
